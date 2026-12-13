@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.coverage
+.env
+demo_run/
+reports/
+*.db
+sample_data/*.csv
+dbt/target/
+dbt/logs/
+.terraform/
+*.tfstate*

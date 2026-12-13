@@ -1,0 +1,30 @@
+version: 2
+models:
+  - name: stg_orders
+    columns:
+      - name: order_id
+        tests: [not_null, unique]
+      - name: customer_id
+        tests:
+          - not_null
+          - relationships: {to: ref('stg_customers'), field: customer_id}
+      - name: order_status
+        tests:
+          - accepted_values: {values: [delivered, shipped, processing, canceled]}
+  - name: stg_payments
+    columns:
+      - name: payment_id
+        tests: [not_null, unique]
+      - name: payment_type
+        tests:
+          - accepted_values: {values: [credit_card, boleto, voucher, debit_card], config: {severity: warn}}
+  - name: stg_customers
+    columns:
+      - name: customer_id
+        tests: [not_null, unique]
+  - name: fct_revenue
+    columns:
+      - name: order_date
+        tests: [not_null, unique]
+      - name: revenue
+        tests: [not_null]

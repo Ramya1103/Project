@@ -1,0 +1,9 @@
+name: Docker image
+on:
+  push: {tags: ["v*"]}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f infrastructure/docker/Dockerfile -t sentinel:${{ github.ref_name }} .

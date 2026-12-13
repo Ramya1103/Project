@@ -1,0 +1,19 @@
+defaults:
+  severity: {}          # override a check type's default severity globally, e.g. {freshness: critical}
+
+alerting:
+  min_severity: warning
+  cooldown_minutes: 60
+  file: {enabled: true, path: reports/alerts.jsonl}
+  sns:
+    enabled: false
+    topic_arn: ${SENTINEL_SNS_TOPIC_ARN:-}
+    region: ${AWS_DEFAULT_REGION:-us-east-1}
+    endpoint_url: ${AWS_ENDPOINT_URL:-}        # http://localstack:4566 for local development
+  webhook:
+    enabled: false
+    url: ${SENTINEL_WEBHOOK_URL:-}
+  routing:
+    critical: [console, file, sns, webhook]
+    warning: [file, webhook]
+    info: []

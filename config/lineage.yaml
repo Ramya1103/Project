@@ -1,0 +1,5 @@
+edges:
+  - {upstream: customers, downstream: orders}
+  - {upstream: orders, downstream: fct_revenue}
+  - {upstream: payments, downstream: fct_revenue}
+  - {upstream: fct_revenue, downstream: revenue_dashboard}

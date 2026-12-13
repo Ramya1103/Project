@@ -1,0 +1,74 @@
+# Local Sentinel stack. NOTE: validate with `docker compose config`, bring up with `make up`.
+x-sentinel-env: &sentinel-env
+  SENTINEL_METADATA_URL: postgresql://sentinel:sentinel@postgres:5432/sentinel
+  AWS_ENDPOINT_URL: http://localstack:4566
+  AWS_ACCESS_KEY_ID: test            # LocalStack dummy credentials
+  AWS_SECRET_ACCESS_KEY: test
+  AWS_DEFAULT_REGION: us-east-1
+  SENTINEL_S3_BUCKET: sentinel-reports
+  SENTINEL_SNS_TOPIC_ARN: arn:aws:sns:us-east-1:000000000000:sentinel-alerts
+
+services:
+  postgres:
+    image: postgres:16
+    environment: {POSTGRES_USER: sentinel, POSTGRES_PASSWORD: sentinel, POSTGRES_DB: sentinel}
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U sentinel"], interval: 5s, retries: 10}
+
+  localstack:
+    image: localstack/localstack:3.5
+    environment: {SERVICES: "s3,sns,cloudwatch"}
+    ports: ["4566:4566"]
+    volumes:
+      - ./infrastructure/docker/localstack-init.sh:/etc/localstack/init/ready.d/init.sh
+
+  sentinel-metrics:
+    build: {context: ., dockerfile: infrastructure/docker/Dockerfile}
+    command: ["serve-metrics", "--port", "9108"]
+    environment: *sentinel-env
+    ports: ["9108:9108"]
+    depends_on: {postgres: {condition: service_healthy}}
+
+  sentinel-run:                       # one-shot: docker compose run --rm sentinel-run
+    build: {context: ., dockerfile: infrastructure/docker/Dockerfile}
+    command: ["run", "--no-alert"]
+    environment: *sentinel-env
+    volumes: ["./sample_data:/app/sample_data", "./reports:/app/reports"]
+    profiles: ["tools"]
+    depends_on: {postgres: {condition: service_healthy}}
+
+  airflow:
+    build: {context: ., dockerfile: infrastructure/docker/Dockerfile.airflow}
+    command: standalone
+    environment:
+      <<: *sentinel-env
+      SENTINEL_CONFIG_DIR: /opt/sentinel/config
+      SENTINEL_DBT_DIR: /opt/sentinel/dbt
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      DBT_HOST: postgres
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./config:/opt/sentinel/config
+      - ./dbt:/opt/sentinel/dbt
+      - ./sample_data:/app/sample_data
+    ports: ["8080:8080"]
+    depends_on: {postgres: {condition: service_healthy}}
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    volumes: ["./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "./monitoring/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro"]
+    ports: ["9090:9090"]
+    depends_on: [sentinel-metrics]
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    environment: {GF_SECURITY_ADMIN_PASSWORD: admin, GF_AUTH_ANONYMOUS_ENABLED: "true"}
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+
+volumes:
+  pgdata:

@@ -1,0 +1,5 @@
+{"nodes": {
+  "test.sentinel_dbt.not_null_stg_orders_order_id.a1b2": {"depends_on": {"nodes": ["model.sentinel_dbt.stg_orders"]}},
+  "test.sentinel_dbt.unique_stg_orders_order_id.c3d4": {"depends_on": {"nodes": ["model.sentinel_dbt.stg_orders"]}},
+  "test.sentinel_dbt.accepted_values_stg_payments_payment_type.e5f6": {"depends_on": {"nodes": ["model.sentinel_dbt.stg_payments"]}}
+}}

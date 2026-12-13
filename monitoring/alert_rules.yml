@@ -1,0 +1,21 @@
+groups:
+  - name: sentinel
+    rules:
+      - alert: DatasetUnhealthy
+        expr: sentinel_dataset_healthy == 0
+        for: 5m
+        labels: {severity: critical}
+        annotations: {summary: "Dataset {{ $labels.dataset }} has failing quality checks"}
+      - alert: QualityScoreLow
+        expr: sentinel_dataset_quality_score < 80
+        for: 10m
+        labels: {severity: warning}
+        annotations: {summary: "{{ $labels.dataset }} quality score {{ $value }}"}
+      - alert: FreshnessSLABreach
+        expr: sentinel_dataset_freshness_lag_minutes > 30
+        for: 5m
+        labels: {severity: warning}
+      - alert: SilentFailureDetected
+        expr: sentinel_silent_failures > 0
+        labels: {severity: critical}
+        annotations: {summary: "DAG {{ $labels.dag }} reports success but its data is critical"}

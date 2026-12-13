@@ -1,0 +1,12 @@
+sentinel:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('DBT_HOST', 'postgres') }}"
+      user: "{{ env_var('DBT_USER', 'sentinel') }}"
+      password: "{{ env_var('DBT_PASSWORD', 'sentinel') }}"
+      port: 5432
+      dbname: "{{ env_var('DBT_DBNAME', 'sentinel') }}"
+      schema: analytics
+      threads: 4

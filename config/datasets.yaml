@@ -1,0 +1,48 @@
+# Sentinel dataset & validation configuration.
+# Add datasets / rules here; no Python changes required.
+datasets:
+  - name: customers
+    source: csv
+    path: sample_data/customers.csv
+    owner: crm-team
+    schema:
+      required_columns: [customer_id, email, state]
+    validations:
+      - {type: unique, column: customer_id}
+      - {type: not_null, column: email}
+      - {type: regex, column: email, pattern: '[^@\s]+@[^@\s]+\.[a-z]+'}
+
+  - name: orders
+    source: csv                 # swap for: snowflake (table: RAW.ORDERS) | postgres | parquet
+    path: sample_data/orders.csv
+    owner: commerce-team
+    # engine: spark             # opt in to the PySpark implementation for large tables
+    freshness:
+      timestamp_column: updated_at
+      maximum_delay_minutes: 30
+    schema:
+      required_columns: [order_id, customer_id, order_amount, order_timestamp]
+      columns: {order_id: integer, customer_id: float, order_amount: float}
+    validations:
+      - {type: not_null, column: order_id}
+      - {type: unique, column: order_id}
+      - {type: not_null, column: customer_id}
+      - {type: positive, column: order_amount}
+      - {type: referential, column: customer_id, reference_dataset: customers, reference_column: customer_id}
+      - {type: accepted_values, column: order_status, values: [delivered, shipped, processing, canceled]}
+      - {type: expression, name: amount_sane, condition: "order_amount < 100000", severity: warning}
+      - {type: volume_anomaly, minimum_records: 1000, maximum_deviation_percent: 40, seasonality: weekday}
+      - {type: metric_anomaly, column: order_amount, metric: mean, max_zscore: 4}
+      - {type: distribution_drift, column: order_amount, max_psi: 0.25}
+
+  - name: payments
+    source: csv
+    path: sample_data/payments.csv
+    owner: payments-team
+    freshness: {timestamp_column: created_at, maximum_delay_minutes: 30}
+    validations:
+      - {type: unique, column: payment_id}
+      - {type: positive, column: payment_value}
+      - {type: referential, column: order_id, reference_dataset: orders, reference_column: order_id}
+      - {type: accepted_values, column: payment_type, values: [credit_card, boleto, voucher, debit_card]}
+      - {type: volume_anomaly, minimum_records: 1000, maximum_deviation_percent: 40}
